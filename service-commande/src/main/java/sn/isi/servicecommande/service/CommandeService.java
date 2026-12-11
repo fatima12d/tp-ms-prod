@@ -8,6 +8,8 @@ import sn.isi.servicecommande.client.Client;
 import sn.isi.servicecommande.client.ProduitClient;
 import sn.isi.servicecommande.dto.*;
 import sn.isi.servicecommande.entity.Commande;
+import sn.isi.servicecommande.gateway.ClientGateway;
+import sn.isi.servicecommande.gateway.ProduitGateway;
 import sn.isi.servicecommande.mapper.CommandeMapper;
 import sn.isi.servicecommande.repository.CommandeRepository;
 
@@ -21,8 +23,8 @@ import java.util.UUID;
 public class CommandeService implements ICommande {
 
     private final CommandeRepository commandeRepository;
-    private final Client clientFeignClient;
-    private final ProduitClient produitFeignClient;
+    private final ClientGateway clientGateway;
+    private final ProduitGateway produitGateway;
 
     @Override
     public CommandeDto createcommande(CommandeRequestDto request) {
@@ -30,10 +32,10 @@ public class CommandeService implements ICommande {
         log.info("Début de la création d'une commande pour le client ID : {}",
                 request.getClientId());
 
-        ClientDto client = clientFeignClient.getById(request.getClientId());
+        ClientDto client = clientGateway.getById(request.getClientId());
         log.debug("Client ID {} récupéré avec succès", request.getClientId());
 
-        ProduitDto produit = produitFeignClient.getById(request.getProduitId());
+        ProduitDto produit = produitGateway.getById(request.getProduitId());
         log.debug("Produit ID {} récupéré avec succès", request.getProduitId());
 
         if (client == null) {
@@ -109,10 +111,10 @@ public class CommandeService implements ICommande {
                 });
 
         log.debug("Récupération du client ID : {}", commande.getClientId());
-        ClientDto client = clientFeignClient.getById(commande.getClientId());
+        ClientDto client = clientGateway.getByIdOuNull(commande.getClientId());
 
         log.debug("Récupération du produit ID : {}", commande.getProduitId());
-        ProduitDto produit = produitFeignClient.getById(commande.getProduitId());
+        ProduitDto produit = produitGateway.getByIdOuNull(commande.getProduitId());
 
         CommandeDetailDto details = CommandeDetailDto.builder()
                 .id(commande.getId())
@@ -143,6 +145,13 @@ public class CommandeService implements ICommande {
         log.info("Nombre de commandes récupérées : {}", commandes.size());
 
         return commandes;
+    }
+
+    public List<CommandeDto> getCommandesByClientId(Integer clientId) {
+        return commandeRepository.findByClientId(clientId)
+                .stream()
+                .map(CommandeMapper::toDTO)
+                .toList();
     }
 
     @Override

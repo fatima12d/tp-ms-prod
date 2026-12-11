@@ -1,10 +1,19 @@
 spring:
+  cloud:
+    vault:
+      uri: http://vault:8200
+      authentication: APPROLE
+      kv:
+        enabled: true
+        backend: secret
+        default-context: application
+        application-name: service-produit
   application:
     name: service-produit
   datasource:
-    url: jdbc:postgresql://localhost:5432/produitdb
-    username: postgres
-    password: postgres
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -16,6 +25,17 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
+        default_schema: produitdb
+  data:
+    redis:
+      host: redis
+      port: 6379
+      password: ${REDIS_PASSWORD}
+    cache:
+      type: redis
+      redis:
+        time-to-live: 2m
+
 server:
   port: 8083
 
@@ -36,12 +56,26 @@ eureka:
     lease-renewal-interval-in-seconds: 5
     lease-expiration-duration-in-seconds: 10
 
-# Actuator
 management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      zipkin:
+        endpoint: http://zipkin:9411/api/v2/spans
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
-        include: health,info,refresh,metrics
+        include: "health,info,metrics,prometheus"
   endpoint:
+    prometheus:
+      enabled: true
     health:
       show-details: always
+  prometheus:
+    metrics:
+      export:
+        enabled: true

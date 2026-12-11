@@ -73,6 +73,12 @@ public class CommandeController {
         return ResponseEntity.ok(commandes);
     }
 
+    @GetMapping("/client/{clientId}")
+    public ResponseEntity<List<CommandeDto>> getByClientId(@PathVariable Integer clientId) {
+        List<CommandeDto> commandes = commandeService.getCommandesByClientId(clientId);
+        return ResponseEntity.ok(commandes);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
 

@@ -1,0 +1,40 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+
+  # Prometheus lui-même
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Service Client
+  - job_name: 'service-client'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['service-client:8081']
+
+  # Service Commande
+  - job_name: 'service-commande'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['service-commande:8082']
+
+  # Service Produit
+  - job_name: 'service-produit'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['service-produit:8083']
+
+  # API Gateway
+  - job_name: 'service-gateway'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['service-gateway:8080']
+
+  # Microservice IA
+  - job_name: 'ia-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['ia-service:8084']

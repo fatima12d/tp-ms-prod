@@ -1,93 +1,46 @@
 package sn.isi.servicegateway.filter;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-@Slf4j
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
-    private static final List<String> PUBLIC_PATHS = List.of(
-            "/api/auth/register", "/api/auth/login",
-            "/actuator", "/swagger-ui", "/swagger-ui.html", "/v3/api-docs"
-    );
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        return ReactiveSecurityContextHolder.getContext()
+                .map(ctx -> ctx.getAuthentication())
+                .filter(auth -> auth instanceof JwtAuthenticationToken)
+                .cast(JwtAuthenticationToken.class)
+                .flatMap(jwtAuth -> {
+                    Jwt jwt = jwtAuth.getToken();
+                    String username = jwt.getClaimAsString("preferred_username");
+                    String userId = jwt.getSubject();
 
-    @Value("${security.jwt.secret}")
-    private String secret;
+                    // Récupère directement la liste ["USER", "ADMIN"] créée par votre Protocol Mapper
+                    List<String> rolesList = jwt.getClaimAsStringList("roles");
+                    String roles = rolesList != null ? String.join(",", rolesList) : "";
 
-    private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private boolean isPublic(String path) {
-        return PUBLIC_PATHS.stream().anyMatch(publicPath ->
-                path.equals(publicPath) || path.startsWith(publicPath + "/"));
-    }
-
-    private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
-        var response = exchange.getResponse();
-        response.setStatusCode(HttpStatus.UNAUTHORIZED);
-        response.getHeaders().setContentType(MediaType.TEXT_PLAIN);
-        return response.writeWith(Mono.just(
-                response.bufferFactory().wrap(message.getBytes(StandardCharsets.UTF_8))
-        ));
+                    ServerHttpRequest mutated = exchange.getRequest().mutate()
+                            .header("X-User-Id", userId)
+                            .header("X-Username", username)
+                            .header("X-User-Roles", roles)
+                            .build();
+                    return chain.filter(exchange.mutate().request(mutated).build());
+                })
+                .switchIfEmpty(chain.filter(exchange));
     }
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String path = exchange.getRequest().getURI().getPath();
-
-        // 1) Bypass sur les endpoints publics
-        if (isPublic(path)) return chain.filter(exchange);
-
-        // 2) Lire l'en-tete Authorization
-        String header = exchange.getRequest().getHeaders().getFirst("Authorization");
-        if (header == null || !header.startsWith("Bearer "))
-            return unauthorized(exchange, "Token manquant");
-
-        String token = header.substring(7);
-
-        // 3) Verifier signature + expiration
-        try {
-            Claims claims = Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
-
-            // 4) Propager les infos user aux services en aval
-            ServerHttpRequest mutated = exchange.getRequest().mutate()
-                    .header("X-User-Id", String.valueOf(claims.get("userId")))
-                    .header("X-Username", claims.getSubject())
-                    .header("X-User-Role", String.valueOf(claims.get("role")))
-                    .build();
-
-            return chain.filter(exchange.mutate().request(mutated).build());
-
-        } catch (JwtException e) {
-            return unauthorized(exchange, "Token invalide : " + e.getMessage());
-        }
-    }
-
-    @Override public int getOrder() { return -100; }  // execute tres tot
-
-
-
+    public int getOrder() { return 10; }  // après Spring Security
 }
