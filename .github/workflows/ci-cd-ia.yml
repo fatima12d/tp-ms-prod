@@ -4,13 +4,7 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "ia-service/**"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "ia-service/**"
+
 
 jobs:
   verify-and-publish:
