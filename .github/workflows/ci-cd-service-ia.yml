@@ -1,4 +1,4 @@
-name: CI/CD Pipeline — ia-service
+name: CI/CD Pipeline — service-ia
 
 on:
   push:
