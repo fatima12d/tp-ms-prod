@@ -1,12 +1,26 @@
 spring:
   application:
     name: service-commande
+  cloud:
+    vault:
+      uri: http://vault:8200
+      authentication: APPROLE
+      kv:
+        enabled: true
+        backend: secret
+        default-context: application
+        application-name: service-commande
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
   datasource:
-    url: jdbc:postgresql://localhost:5432/commandedb
-    username: postgres
-    password: postgres
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
-
   jpa:
     hibernate:
       ddl-auto: update
@@ -16,6 +30,7 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
+        default_schema: commandedb
 server:
   port: 8082
 
@@ -23,7 +38,6 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
-# Eureka
 eureka:
   client:
     service-url:
@@ -36,13 +50,59 @@ eureka:
     lease-renewal-interval-in-seconds: 5
     lease-expiration-duration-in-seconds: 10
 
-# Actuator
 management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      zipkin:
+        endpoint: http://zipkin:9411/api/v2/spans
   endpoints:
     web:
       exposure:
-        include: health,info,refresh,metrics
+        include: "health,info,metrics,prometheus,circuitbreakers"
   endpoint:
+    prometheus:
+      enabled: true
     health:
       show-details: always
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
+resilience4j:
+  circuitbreaker:
+    instances:
+      produit:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        register-health-indicator: true
+        ignore-exceptions:
+          - feign.FeignException$NotFound
+      client:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        register-health-indicator: true
+        ignore-exceptions:
+          - feign.FeignException$NotFound
+  retry:
+    instances:
+      produit:
+        max-attempts: 3
+        wait-duration: 500ms
+        ignore-exceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+      client:
+        max-attempts: 3
+        wait-duration: 500ms
+        ignore-exceptions:
+          - feign.FeignException$NotFound
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException

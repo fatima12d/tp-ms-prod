@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 @AllArgsConstructor
 @NoArgsConstructor
@@ -12,7 +13,9 @@ import java.time.LocalDate;
 @Setter
 @Builder
 
-public class ProduitDto {
+public class ProduitDto implements Serializable {
+    private static final long serialVersionUID = 1L;
+
 
     private Integer id;
     @NotBlank(message = "Le libellé est obligatoire")

@@ -1,8 +1,11 @@
-
 package sn.isi.serviceproduit.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import sn.isi.serviceproduit.dto.ProduitDto;
 import sn.isi.serviceproduit.entity.Produit;
@@ -21,6 +24,10 @@ public class ProduitService implements IProduit {
     private final ProduitRepository produitRepository;
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(value = "produits-liste", allEntries = true),
+            @CacheEvict(value = "produits-disponibles", allEntries = true)
+    })
     public ProduitDto createProduit(ProduitDto produitDto) {
         log.info("Début de la création d'un nouveau produit");
 
@@ -38,6 +45,12 @@ public class ProduitService implements IProduit {
     }
 
     @Override
+    @Caching(
+            put = @CachePut(value = "produits", key = "#id"),
+            evict = {
+                    @CacheEvict(value = "produits-liste", allEntries = true),
+                    @CacheEvict(value = "produits-disponibles", allEntries = true)
+            })
     public ProduitDto updateProduit(ProduitDto produitDto, Integer id) {
         log.info("Début de la mise à jour du produit ID : {}", id);
 
@@ -61,6 +74,7 @@ public class ProduitService implements IProduit {
     }
 
     @Override
+    @Cacheable(value = "produits", key = "#id")
     public ProduitDto findById(Integer id) {
         log.debug("Recherche du produit ID : {}", id);
 
@@ -76,6 +90,11 @@ public class ProduitService implements IProduit {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(value = "produits", key = "#id"),
+            @CacheEvict(value = "produits-liste", allEntries = true),
+            @CacheEvict(value = "produits-disponibles", allEntries = true)
+    })
     public void deleteProduit(Integer id) {
         log.info("Début de la suppression du produit ID : {}", id);
 
@@ -91,6 +110,7 @@ public class ProduitService implements IProduit {
     }
 
     @Override
+    @Cacheable(value = "produits-liste")
     public List<ProduitDto> findAllProduits() {
         log.debug("Récupération de la liste de tous les produits");
 
@@ -105,6 +125,7 @@ public class ProduitService implements IProduit {
     }
 
     @Override
+    @Cacheable(value = "produits-disponibles")
     public List<ProduitDto> getAvailable() {
         log.debug("Recherche des produits disponibles");
 

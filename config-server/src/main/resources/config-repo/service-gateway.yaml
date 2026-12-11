@@ -1,33 +1,84 @@
-
 spring:
   application:
     name: service-gateway
+
+  reactor:
+    context-propagation: auto
+
+  # Connexion Redis pour le Rate Limiting
+  data:
+    redis:
+      host: redis
+      port: 6379
+      password: ${REDIS_PASSWORD}
+
+  # Structure Spring Boot 3.5+ / 4.x : spring.cloud.gateway.server.webflux
   cloud:
     gateway:
       discovery:
         locator:
           enabled: true
           lower-case-service-id: true
-      routes:
-        - id: auth-service
-          uri: lb://AUTH-SERVICE
-          predicates:
-            - Path=/api/auth/**
+          route-id-prefix: "ReactiveCompositeDiscoveryClient_"
 
-        - id: service-client
-          uri: lb://SERVICE-CLIENT
-          predicates:
-            - Path=/api/clients/**
+      server:
+        webflux:
+          routes:
+            - id: service-client
+              uri: lb://SERVICE-CLIENT
+              predicates:
+                - Path=/api/clients/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 3
+                    redis-rate-limiter.burstCapacity: 5
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userKeyResolver}"
 
-        - id: service-commande
-          uri: lb://SERVICE-COMMANDE
-          predicates:
-            - Path=/api/commandes/**
+            - id: service-commande
+              uri: lb://SERVICE-COMMANDE
+              predicates:
+                - Path=/api/commandes/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 3
+                    redis-rate-limiter.burstCapacity: 5
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userKeyResolver}"
 
-        - id: service-produit
-          uri: lb://SERVICE-PRODUIT
-          predicates:
-            - Path=/api/produits/**
+            - id: service-produit
+              uri: lb://SERVICE-PRODUIT
+              predicates:
+                - Path=/api/produits/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 3   # 5 requêtes autorisées par seconde
+                    redis-rate-limiter.burstCapacity: 5  # Pic maximal toléré de 10 requêtes
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userKeyResolver}"
+
+            - id: ia-service
+              uri: lb://MS-IA
+              predicates:
+                - Path=/ia/**
+              metadata:
+                response-timeout: 150000
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 3
+                    redis-rate-limiter.burstCapacity: 5
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userKeyResolver}"
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://keycloak:8180/realms/isi-tp/protocol/openid-connect/certs
 
 server:
   port: 8080
@@ -45,19 +96,30 @@ eureka:
     lease-expiration-duration-in-seconds: 10
 
 management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://zipkin:9411/api/v2/spans
   endpoints:
     web:
       exposure:
-        include: health,info,refresh,metrics
+        include: "health,info,metrics,prometheus"
   endpoint:
+    prometheus:
+      enabled: true
     health:
       show-details: always
-security:
-  jwt:
-    secret: "ISI-Master2-2026-TP-Microservices-JWT-Shared-Secret-Change-Me"
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
 logging:
   level:
     root: INFO
     org.springframework.cloud.gateway: DEBUG
+    org.springframework.cloud.gateway.filter.headers.observation.ObservedRequestHttpHeadersFilter: WARN
     org.springframework.cloud.loadbalancer: DEBUG
     reactor.netty: INFO

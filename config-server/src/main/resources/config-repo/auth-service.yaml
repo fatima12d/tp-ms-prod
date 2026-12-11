@@ -2,9 +2,9 @@ spring:
   application:
     name: auth-service
   datasource:
-    url: jdbc:postgresql://localhost:5432/authdb
-    username: postgres
-    password: postgres
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -21,7 +21,7 @@ server:
 
 security:
   jwt:
-    secret: "ISI-Master2-2026-TP-Microservices-JWT-Shared-Secret-Change-Me"
+    secret: ${JWT_SECRET}
     expiration-seconds: 3600      # 1 heure
     issuer: isi-auth-service
 
